@@ -1,6 +1,7 @@
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
 const { createApp } = require('./app');
 const { pool } = require('./db');
+const { startReminderQueue } = require('./reminders');
 
 const PORT = process.env.PORT || 4000;
 
@@ -14,6 +15,9 @@ if (!process.env.JWT_SECRET) {
 }
 
 const app = createApp(pool);
-app.listen(PORT, () => {
+app.listen(PORT, async () => {
   console.log(`Sweety API listening on http://localhost:${PORT}`);
+  // The daily reminder job is optional: it starts only when REDIS_URL is
+  // set and Redis answers. If it cannot start, the API runs as before.
+  await startReminderQueue(pool);
 });

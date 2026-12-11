@@ -19,8 +19,11 @@ function buildApp() {
     name: 'now',
     implementation: () => new Date(),
   });
-  const schema = fs.readFileSync(path.join(__dirname, '..', 'migrations', '001_init.sql'), 'utf8');
-  db.public.none(schema);
+  // Apply every migration in order, like `npm run migrate` does.
+  const migrationsDir = path.join(__dirname, '..', 'migrations');
+  for (const file of fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort()) {
+    db.public.none(fs.readFileSync(path.join(migrationsDir, file), 'utf8'));
+  }
   const { Pool } = db.adapters.createPg();
   const pool = new Pool();
   pools.push(pool);
