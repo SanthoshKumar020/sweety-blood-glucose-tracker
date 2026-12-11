@@ -302,6 +302,18 @@ Both pass the app-level check, both try to insert, Postgres allows one and rejec
 the other with a unique-violation (23505), which the route maps to the duplicate
 error message. No duplicate is ever stored.
 
+**What happens if the database goes down mid-request?**
+Express 4 does not forward rejected promises from async route handlers to the
+error middleware — without a wrapper, a thrown error hangs the request and can
+crash Node on an unhandled rejection. Every async handler is wrapped in
+`server/src/asyncHandler.js`, which forwards rejections to `next(err)`, and the
+central error handler in `app.js` answers with a plain 500 JSON, never a stack
+trace or database detail. I proved it two ways: three regression tests stub the
+database to throw and expect that clean 500, and a live check ran the API
+against a non-existent database — readings, login and an uncached report all
+returned the 500 in ~15ms instead of hanging. (A cached report still serves
+from Redis while the database is down, which is a side benefit of the cache.)
+
 **How do you know user B can't see user A's data?**
 Every readings/report query has `WHERE user_id = $1` with the id from the JWT,
 and there is a test that registers two users and asserts B gets an empty list and
@@ -356,9 +368,10 @@ see the verification section.
 
 ## Verification done on the build machine
 
-- `npm test` (server) — 25/25 pass (validation, reports, API, auth isolation,
-  pagination, cache, reminders, doctor, assignments). `npm test` (client) —
-  22/22 pass.
+- `npm test` (server) — 28/28 pass (validation, reports, API, auth isolation,
+  pagination, cache, reminders, doctor, assignments, error handling).
+  `npm test` (client) — 22/22 pass. `npm run lint` passes in both
+  `server/` and `client/`.
 - Real PostgreSQL 16 + Redis 7: migrate + seed (164 readings, demo patient +
   demo doctor, patient assigned to doctor), then curl checks — login, daily
   report (average 144.5), 39 rejected, duplicate slot rejected with the exact
@@ -375,6 +388,10 @@ see the verification section.
   403 on the doctor endpoints; a second doctor with no assignment sees an empty
   list and 404 on the patient's readings; the patient picked the doctor through
   the "My doctor" picker in the UI.
+- Error handling, live: the API was run against a non-existent database —
+  readings GET, login and an uncached daily report all returned the central
+  handler's clean 500 JSON in ~15ms instead of hanging. A cached report still
+  served from Redis while the database was down.
 - Client: `npm run build` passes; the app was driven in a headless browser —
   login as the demo patient and as the demo doctor, all three reports + chart
   render, validation and duplicate errors show the exact messages, the slot chips

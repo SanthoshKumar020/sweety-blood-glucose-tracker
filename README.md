@@ -113,8 +113,10 @@ check can also be run once by hand: `npm run reminders` in `server/`.
 ### Tests
 
 ```bash
-cd server && npm test          # 25 tests, no database or Redis needed
+cd server && npm test          # 28 tests, no database or Redis needed
 cd client && npm test          # 22 tests (Vitest + Testing Library)
+cd server && npm run lint      # ESLint (flat config, recommended rules)
+cd client && npm run lint      # ESLint (recommended + React rules)
 ```
 
 ### Demo logins
@@ -205,6 +207,13 @@ interview questions with short answers.
   the doctor endpoints join through it — a doctor only ever sees their assigned
   patients, and an unassigned patient answers 404 exactly as if they did not
   exist. There is no invite or approval flow; picking a doctor is the assignment.
+- **Async errors go through one wrapper.** Express 4 does not forward rejected
+  promises from async route handlers to the error middleware, so a database
+  error in a GET route would hang the request. Every async handler is wrapped
+  in `server/src/asyncHandler.js`, which forwards rejections to `next(err)`,
+  and the central error handler in `app.js` answers with a plain 500 JSON —
+  never a stack trace or database detail. Three regression tests stub the
+  database to throw and expect that clean 500.
 - **Plain JavaScript, no TypeScript, no ORM.** The app is small; raw SQL with
   parameterised queries is the most readable choice here, and every query is easy
   to explain in a walkthrough.
