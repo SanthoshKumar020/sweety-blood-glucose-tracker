@@ -1,0 +1,47 @@
+# Sweety — one-command run: PostgreSQL + API + React client.
+#   docker compose up --build
+# Then open http://localhost:5173 and log in as demo@sweety.app / Demo1234
+# (the API seeds that demo user on first start).
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: sweety
+      POSTGRES_PASSWORD: sweety_dev
+      POSTGRES_DB: sweety
+    ports:
+      - "5432:5432"
+    volumes:
+      - sweety-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sweety -d sweety"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: ./server
+    environment:
+      DATABASE_URL: postgres://sweety:sweety_dev@db:5432/sweety
+      JWT_SECRET: change-me-to-a-long-random-string
+      PORT: 4000
+    ports:
+      - "4000:4000"
+    depends_on:
+      db:
+        condition: service_healthy
+    # Apply migrations and seed the demo user, then start the API.
+    command: sh -c "npm run migrate && npm run seed && npm start"
+
+  client:
+    build: ./client
+    environment:
+      VITE_API_URL: http://localhost:4000
+    ports:
+      - "5173:5173"
+    depends_on:
+      - api
+    command: npm run preview -- --host 0.0.0.0 --port 5173
+
+volumes:
+  sweety-db:
