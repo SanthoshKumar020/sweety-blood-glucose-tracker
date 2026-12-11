@@ -32,8 +32,7 @@ take-home assignment (Job ID KP-BLR-JFSD-2026-004).
   - Recharts trend chart with the 70–180 mg/dl target band shaded.
   - `GET /readings?page&limit` pagination (total count, limit capped at 100 server-side).
   - `docker-compose.yml` (Postgres + Redis + API + client, one command).
-  - React Testing Library tests (11 tests: the reading form's exact error strings,
-    the report card's empty state and stats, the login error).
+  - React Testing Library tests (22 tests across the reading form, report card, slot chips, toast, doctor picker and login).
   - **Redis report caching** — each report is cached per (user, report type, date)
     for one hour and invalidated on every reading write, so a cached report is never
     stale. Optional: without `REDIS_URL` the app works exactly as before.
@@ -58,10 +57,10 @@ take-home assignment (Job ID KP-BLR-JFSD-2026-004).
     70 / above 180) labelled informational with an "ask your doctor" disclaimer — it
     is descriptive statistics, never a diagnosis; accessible UI (labelled fields,
     aria-live errors, keyboard-usable, works at 360px wide, loading/empty/error states).
-- **Tests:** 25 backend tests (validation boundaries, duplicate slot, 4-per-day,
+- **Tests:** 28 backend tests (validation boundaries, duplicate slot, 4-per-day,
   future dates, report maths, auth isolation, pagination, cache hit/miss/invalidation,
   reminder creation + idempotency, doctor access + write block, assignment
-  pick/replace/clear) and 22 frontend tests (including the slot chips, the toast,
+  pick/replace/clear, async error handling) and 22 frontend tests (including the slot chips, the toast,
   the doctor picker and the value-colour rule).
   Backend tests run against an in-memory database (pg-mem); frontend tests use
   Vitest + jsdom. No database or Redis server is needed to run either suite.
