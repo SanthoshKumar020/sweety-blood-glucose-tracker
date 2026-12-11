@@ -178,3 +178,35 @@ input:focus, select:focus, button:focus-visible {
 
 .footer { text-align: center; padding: 8px 0 24px; }
 .auth-card { margin-top: 8px; }
+
+/* Daily reminders: a soft amber banner, only shown when there is one. */
+.reminder-banner { border-color: #fde68a; background: #fffbeb; }
+.reminders-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.reminders-list li { padding: 6px 0; border-top: 1px solid #fde68a; }
+
+/* Doctor view: patient buttons in a wrapping row. */
+.patient-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Sign-up role picker: patient or doctor. */
+.role-picker {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+.role-picker legend { font-weight: 600; padding: 0 4px; }
+.role-option {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-weight: 400;
+  margin-bottom: 8px;
+}
+.role-option input { width: auto; margin-top: 5px; }

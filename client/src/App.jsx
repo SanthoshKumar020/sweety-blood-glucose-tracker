@@ -5,6 +5,8 @@ import ReadingForm from './components/ReadingForm';
 import ReadingsList from './components/ReadingsList';
 import ReportCard from './components/ReportCard';
 import ReadingsChart from './components/ReadingsChart';
+import RemindersList from './components/RemindersList';
+import DoctorView from './components/DoctorView';
 
 function formatRange(start, end) {
   if (start === end) return start;
@@ -23,23 +25,26 @@ export default function App() {
   const [monthly, setMonthly] = useState(null);
   const [reportsLoading, setReportsLoading] = useState(false);
   const [listError, setListError] = useState('');
+  const [reminders, setReminders] = useState([]);
 
   const loadAll = useCallback(async () => {
-    if (!user) return;
+    if (!user || user.role === 'doctor') return;
     setReportsLoading(true);
     setListError('');
     try {
-      const [list, d, mtd, m] = await Promise.all([
+      const [list, d, mtd, m, rems] = await Promise.all([
         api.listReadings({ page, limit: 20 }),
         api.dailyReport(selectedDate),
         api.monthToDateReport(selectedDate),
         api.monthlyReport(selectedDate),
+        api.listReminders(),
       ]);
       setReadings(list.readings);
       setTotal(list.total);
       setDaily(d);
       setMonthToDate(mtd);
       setMonthly(m);
+      setReminders(rems.reminders);
     } catch (err) {
       if (err.status === 401) {
         clearSession();
@@ -68,6 +73,7 @@ export default function App() {
     setDaily(null);
     setMonthToDate(null);
     setMonthly(null);
+    setReminders([]);
   }
 
   if (!user) {
@@ -83,6 +89,27 @@ export default function App() {
             Sweety stores your readings privately, under your account only. It is a tracker,
             not medical advice.
           </p>
+        </footer>
+      </main>
+    );
+  }
+
+  // Doctors get a different screen: their patients, read-only.
+  if (user.role === 'doctor') {
+    return (
+      <main className="container">
+        <header className="topbar">
+          <div>
+            <h1>Sweety</h1>
+            <p className="muted">Hello, {user.name} · Doctor</p>
+          </div>
+          <button className="btn" type="button" onClick={handleLogout}>
+            Log out
+          </button>
+        </header>
+        <DoctorView />
+        <footer className="footer">
+          <p className="muted">Sweety is a tracker, not medical advice.</p>
         </footer>
       </main>
     );
@@ -105,6 +132,8 @@ export default function App() {
           {listError}
         </p>
       )}
+
+      <RemindersList reminders={reminders} />
 
       <ReadingForm
         key={editing ? `edit-${editing.id}` : 'add'}

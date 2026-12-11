@@ -9,6 +9,7 @@ export default function AuthForm({ onLoggedIn }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [role, setRole] = useState('patient');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -20,7 +21,7 @@ export default function AuthForm({ onLoggedIn }) {
       const data =
         mode === 'login'
           ? await api.login(email, password)
-          : await api.register(name, email, password);
+          : await api.register(name, email, password, role);
       setSession(data);
       onLoggedIn(data.user);
     } catch (err) {
@@ -72,6 +73,31 @@ export default function AuthForm({ onLoggedIn }) {
             minLength={6}
           />
         </label>
+        {mode === 'register' && (
+          <fieldset className="role-picker">
+            <legend>I am a…</legend>
+            <label className="role-option">
+              <input
+                type="radio"
+                name="role"
+                value="patient"
+                checked={role === 'patient'}
+                onChange={() => setRole('patient')}
+              />
+              Patient — I track my own readings
+            </label>
+            <label className="role-option">
+              <input
+                type="radio"
+                name="role"
+                value="doctor"
+                checked={role === 'doctor'}
+                onChange={() => setRole('doctor')}
+              />
+              Doctor — I view my patients’ readings (read-only)
+            </label>
+          </fieldset>
+        )}
         {error && (
           <p className="error" role="alert" aria-live="polite">
             {error}
@@ -100,7 +126,8 @@ export default function AuthForm({ onLoggedIn }) {
       </p>
       <p className="muted demo-hint">
         Trying the demo? Log in with <strong>demo@sweety.app</strong> /{' '}
-        <strong>Demo1234</strong> (created by the seed script).
+        <strong>Demo1234</strong> (created by the seed script). Doctors: use{' '}
+        <strong>doctor@sweety.app</strong> / <strong>Demo1234</strong>.
       </p>
     </div>
   );

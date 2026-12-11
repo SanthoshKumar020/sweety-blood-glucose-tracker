@@ -42,8 +42,8 @@ async function request(path, { method = 'GET', body, auth = true } = {}) {
 }
 
 export const api = {
-  register: (name, email, password) =>
-    request('/auth/register', { method: 'POST', body: { name, email, password }, auth: false }),
+  register: (name, email, password, role) =>
+    request('/auth/register', { method: 'POST', body: { name, email, password, role }, auth: false }),
   login: (email, password) =>
     request('/auth/login', { method: 'POST', body: { email, password }, auth: false }),
   listReadings: (params = {}) => {
@@ -56,6 +56,12 @@ export const api = {
   dailyReport: (date) => request(`/reports/daily?date=${date}`),
   monthToDateReport: (date) => request(`/reports/month-to-date?date=${date}`),
   monthlyReport: (date) => request(`/reports/monthly?date=${date}`),
+  listReminders: () => request('/reminders'),
+  listPatients: () => request('/doctor/patients'),
+  patientReadings: (id, params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return request(`/doctor/patients/${id}/readings${q ? `?${q}` : ''}`);
+  },
 };
 
 export const SLOTS = [
