@@ -17,20 +17,28 @@ async function requireDoctor(req, res, next) {
 
 router.use(requireDoctor);
 
-// GET /api/doctor/patients — every patient account, for the doctor's list.
+// GET /api/doctor/patients — only the patients assigned to this doctor.
+// A doctor never sees patients assigned to someone else (or to nobody).
 router.get('/patients', async (req, res) => {
   const { rows } = await req.db.query(
-    "SELECT id, name, email FROM users WHERE role = 'patient' ORDER BY name"
+    `SELECT u.id, u.name, u.email FROM users u
+     JOIN assignments a ON a.patient_id = u.id AND a.doctor_id = $1
+     WHERE u.role = 'patient' ORDER BY u.name`,
+    [req.userId]
   );
   res.json({ patients: rows });
 });
 
-// GET /api/doctor/patients/:id/readings — one patient's readings, read-only.
+// GET /api/doctor/patients/:id/readings — one assigned patient's readings,
+// read-only. Unassigned (or non-existent) patients answer 404, exactly as
+// if they did not exist — a doctor cannot probe for other patients.
 // Paginated like GET /readings; the doctor cannot change anything here.
 router.get('/patients/:id/readings', async (req, res) => {
   const patient = await req.db.query(
-    "SELECT id, name, email FROM users WHERE id = $1 AND role = 'patient'",
-    [req.params.id]
+    `SELECT u.id, u.name, u.email FROM users u
+     JOIN assignments a ON a.patient_id = u.id AND a.doctor_id = $2
+     WHERE u.id = $1 AND u.role = 'patient'`,
+    [req.params.id, req.userId]
   );
   if (patient.rows.length === 0) {
     return res.status(404).json({ error: 'Patient not found.' });

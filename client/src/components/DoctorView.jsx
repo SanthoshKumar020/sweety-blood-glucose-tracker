@@ -55,7 +55,8 @@ export default function DoctorView() {
       <section className="card">
         <h2>Your patients</h2>
         <p className="muted">
-          Read-only: you can view a patient’s readings, but not change them.
+          Only patients who picked you as their doctor appear here. Read-only:
+          you can view a patient’s readings, but not change them.
         </p>
         {error && (
           <p className="error" role="alert" aria-live="polite">
@@ -63,7 +64,7 @@ export default function DoctorView() {
           </p>
         )}
         {patients.length === 0 ? (
-          <p className="empty-state">No patients yet.</p>
+          <p className="empty-state">No patients assigned to you yet.</p>
         ) : (
           <ul className="patient-list">
             {patients.map((p) => (

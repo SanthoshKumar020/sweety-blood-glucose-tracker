@@ -57,6 +57,10 @@ export const api = {
   monthToDateReport: (date) => request(`/reports/month-to-date?date=${date}`),
   monthlyReport: (date) => request(`/reports/monthly?date=${date}`),
   listReminders: () => request('/reminders'),
+  getAssignment: () => request('/assignments'),
+  listDoctors: () => request('/assignments/doctors'),
+  setAssignment: (doctorId) =>
+    request('/assignments', { method: 'POST', body: { doctorId } }),
   listPatients: () => request('/doctor/patients'),
   patientReadings: (id, params = {}) => {
     const q = new URLSearchParams(params).toString();

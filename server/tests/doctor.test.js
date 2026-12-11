@@ -27,6 +27,24 @@ test('doctor: doctor lists patients and reads a patient’s readings', async () 
     .set({ Authorization: `Bearer ${patient.token}` })
     .send({ date: '2026-12-10', slot: 'Morning (fasting)', value: 130 });
 
+  // The doctor sees nobody until the patient picks them.
+  const before = await request(app)
+    .get('/api/doctor/patients')
+    .set({ Authorization: `Bearer ${doctor.token}` });
+  assert.equal(before.body.patients.length, 0);
+  const notAssigned = await request(app)
+    .get(`/api/doctor/patients/${patient.user.id}/readings`)
+    .set({ Authorization: `Bearer ${doctor.token}` });
+  assert.equal(notAssigned.status, 404);
+
+  // Asha picks Dr Demo as her doctor.
+  const picked = await request(app)
+    .post('/api/assignments')
+    .set({ Authorization: `Bearer ${patient.token}` })
+    .send({ doctorId: doctor.user.id });
+  assert.equal(picked.status, 200);
+  assert.equal(picked.body.doctor.email, 'doctor@example.com');
+
   const list = await request(app).get('/api/doctor/patients').set({ Authorization: `Bearer ${doctor.token}` });
   assert.equal(list.status, 200);
   assert.equal(list.body.patients.length, 1);
@@ -39,6 +57,17 @@ test('doctor: doctor lists patients and reads a patient’s readings', async () 
   assert.equal(readings.body.total, 1);
   assert.equal(readings.body.readings[0].value, 130);
   assert.equal(readings.body.patient.email, 'asha@example.com');
+
+  // A different doctor, with no assignment, still sees nothing.
+  const other = await register(app, 'Dr Other', 'other@example.com', 'doctor');
+  const otherList = await request(app)
+    .get('/api/doctor/patients')
+    .set({ Authorization: `Bearer ${other.token}` });
+  assert.equal(otherList.body.patients.length, 0);
+  const otherReadings = await request(app)
+    .get(`/api/doctor/patients/${patient.user.id}/readings`)
+    .set({ Authorization: `Bearer ${other.token}` });
+  assert.equal(otherReadings.status, 404);
 
   const missing = await request(app)
     .get('/api/doctor/patients/9999/readings')

@@ -6,6 +6,7 @@ import ReadingsList from './components/ReadingsList';
 import ReportCard from './components/ReportCard';
 import ReadingsChart from './components/ReadingsChart';
 import RemindersList from './components/RemindersList';
+import DoctorPicker from './components/DoctorPicker';
 import DoctorView from './components/DoctorView';
 
 function formatRange(start, end) {
@@ -134,6 +135,8 @@ export default function App() {
       )}
 
       <RemindersList reminders={reminders} />
+
+      <DoctorPicker />
 
       <ReadingForm
         key={editing ? `edit-${editing.id}` : 'add'}

@@ -46,12 +46,23 @@ async function main() {
   //   email:    doctor@sweety.app
   //   password: Demo1234
   const doctorHash = await bcrypt.hash('Demo1234', 10);
-  await pool.query(
+  const doctorRows = await pool.query(
     `INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, 'doctor')
-     ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name, role = 'doctor'`,
+     ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name, role = 'doctor'
+     RETURNING id`,
     ['Dr Demo', 'doctor@sweety.app', doctorHash]
   );
+  const doctorId = doctorRows.rows[0].id;
   console.log('Seeded demo doctor doctor@sweety.app (password Demo1234).');
+
+  // The demo patient is assigned to the demo doctor, so the doctor view
+  // has a patient to show on first login. Re-running the seed never
+  // duplicates the assignment.
+  await pool.query(
+    `INSERT INTO assignments (doctor_id, patient_id) VALUES ($1, $2)
+     ON CONFLICT DO NOTHING`,
+    [doctorId, userId]
+  );
 
   const today = todayIst();
   const [y, m] = today.split('-').map(Number);
