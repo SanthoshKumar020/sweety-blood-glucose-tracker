@@ -18,14 +18,14 @@ async function requireAuth(req, res, next) {
   let payload;
   try {
     payload = jwt.verify(token, process.env.JWT_SECRET);
-  } catch (err) {
+  } catch {
     return res.status(401).json({ error: 'Your session has expired. Please log in again.' });
   }
   req.userId = payload.userId;
   try {
     const { rows } = await req.db.query('SELECT role FROM users WHERE id = $1', [req.userId]);
     req.userRole = rows[0] ? rows[0].role : 'patient';
-  } catch (err) {
+  } catch {
     req.userRole = 'patient';
   }
   next();
