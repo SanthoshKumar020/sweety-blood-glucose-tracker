@@ -2,10 +2,12 @@
 //
 // Every day at 20:00 IST — after the last slot of the day — the job checks
 // every patient and creates one persisted reminder row for each patient who
-// has not logged a reading today. The reminders live in the database (the
-// user sees them in the app), and the UNIQUE (user_id, date, type)
-// constraint makes the job idempotent: run it twice and there is still
-// only one reminder per patient per day.
+// logged fewer than 4 readings that day (the brief's example: "a daily
+// reminder log for users with fewer than 4 readings"). The reminder states
+// how many they logged, e.g. "You logged 2 of 4 readings today." The
+// reminders live in the database (the user sees them in the app), and the
+// UNIQUE (user_id, date, type) constraint makes the job idempotent: run it
+// twice and there is still only one reminder per patient per day.
 //
 // The queue is optional, like the cache: if REDIS_URL is not set, or Redis
 // is unreachable at startup, the queue is skipped and the API runs exactly
@@ -21,30 +23,35 @@ const JOB_NAME = 'daily-reminder-check';
 const DAILY_CRON = '0 20 * * *';
 
 /**
- * Create one reminder per patient with no reading on `date` (IST, defaults
- * to today). Returns the rows that were newly created (empty on a re-run).
+ * Create one reminder per patient with fewer than 4 readings on `date`
+ * (IST, defaults to today). The message states how many they logged.
+ * Returns the rows that were newly created (empty on a re-run).
  */
 async function runReminderCheck(db, date = todayIst()) {
-  // Patients with no reading on that date: a LEFT JOIN against that day's
-  // readings, keeping only the patients with nothing joined.
+  // How many readings each patient logged on that date. Patients with 4
+  // already logged are done for the day and get no reminder.
   const { rows: patients } = await db.query(
-    `SELECT u.id FROM users u
+    `SELECT u.id, COUNT(r.id)::int AS logged
+     FROM users u
      LEFT JOIN readings r ON r.user_id = u.id AND r.date = $1
-     WHERE u.role = 'patient' AND r.id IS NULL`,
+     WHERE u.role = 'patient'
+     GROUP BY u.id`,
     [date]
   );
   const created = [];
   for (const patient of patients) {
+    if (patient.logged >= 4) continue;
+    const message = `You logged ${patient.logged} of 4 readings today.`;
     // ON CONFLICT DO NOTHING (no column list): the UNIQUE (user_id, date,
     // type) constraint makes a re-run a no-op. The target-less form is
     // used deliberately — it is the form pg-mem honours in tests, and real
     // PostgreSQL treats it identically here (one unique constraint).
     const done = await db.query(
       `INSERT INTO reminders (user_id, date, type, message)
-       VALUES ($1, $2, 'daily', 'You have not logged a reading today yet.')
+       VALUES ($1, $2, 'daily', $3)
        ON CONFLICT DO NOTHING
        RETURNING id, user_id, date, type, message`,
-      [patient.id, date]
+      [patient.id, date, message]
     );
     if (done.rows.length > 0) created.push(done.rows[0]);
   }
