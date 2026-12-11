@@ -35,11 +35,13 @@ body {
 .container { max-width: 860px; margin: 0 auto; padding: 16px; }
 .container.narrow { max-width: 480px; }
 
-/* Gradient header with a text wordmark and a droplet mark. */
+/* Gradient header with a text wordmark and a droplet mark. Wraps on narrow
+   screens so a long greeting can never squeeze the Log out button. */
 .topbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
   margin-bottom: 16px;
   background: linear-gradient(135deg, #0d9488 0%, #059669 60%, #16a34a 100%);
@@ -49,8 +51,9 @@ body {
   box-shadow: var(--shadow);
 }
 .topbar h1 { margin: 0; font-size: 1.9rem; letter-spacing: -0.5px; }
-.topbar p { margin: 4px 0 0; color: rgba(255, 255, 255, 0.85); }
-.brand-mark { display: flex; align-items: center; gap: 12px; }
+.topbar p { margin: 4px 0 0; color: rgba(255, 255, 255, 0.85); overflow-wrap: break-word; }
+.topbar .btn { flex-shrink: 0; white-space: nowrap; }
+.brand-mark { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 auto; }
 .brand-mark svg { width: 36px; height: 36px; flex-shrink: 0; }
 
 .brand {
@@ -111,7 +114,7 @@ input:focus, select:focus, button:focus-visible {
   .form-row { grid-template-columns: 1fr; }
 }
 
-.form-actions { display: flex; gap: 8px; margin-top: 4px; }
+.form-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 
 .btn {
   min-height: 44px;
@@ -142,7 +145,8 @@ input:focus, select:focus, button:focus-visible {
 .link {
   background: none;
   border: none;
-  padding: 0;
+  padding: 8px 4px;
+  display: inline-block;
   color: var(--teal-dark);
   font-size: inherit;
   cursor: pointer;
@@ -165,24 +169,36 @@ input:focus, select:focus, button:focus-visible {
   color: var(--muted);
 }
 
-/* Report stat cards: big numbers, clear labels. */
+/* Report stat cards: big numbers, clear labels. Two columns by default;
+   four columns only on the full-width daily card (first in the reports
+   grid) at tablet width and up. Four columns in a half-width card would
+   make the nowrap-proof values wider than the card and force the whole
+   grid past the viewport — that was the 768px horizontal-scroll bug. */
 .stats {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 8px;
   margin: 12px 0;
 }
-@media (max-width: 640px) {
-  .stats { grid-template-columns: repeat(2, 1fr); }
+@media (min-width: 720px) {
+  .reports .card:first-child .stats { grid-template-columns: repeat(4, 1fr); }
 }
 .stat {
   background: var(--teal-soft);
   border: 1px solid var(--teal-border);
   border-radius: 12px;
   padding: 12px 10px;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 .stat-label { display: block; color: var(--muted); font-size: 0.85rem; }
-.stat-value { font-size: 1.9rem; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.stat-value { font-size: 1.9rem; font-weight: 700; line-height: 1.2; }
+@media (max-width: 640px) {
+  /* On a phone the stat boxes are ~140px wide, so the number stays a
+     touch smaller and "144.5 mg/dl" keeps to one line. If a value ever
+     outgrows the box it may still wrap (no nowrap anywhere). */
+  .stat-value { font-size: 1.6rem; }
+}
 .stat-value small { font-size: 0.8rem; font-weight: 400; color: var(--muted); }
 
 /* Colour-coded reading values (informational only — same 70–180 range). */
@@ -201,6 +217,12 @@ input:focus, select:focus, button:focus-visible {
   padding: 10px 0;
   border-top: 1px solid #e5e7eb;
 }
+/* The text side of a row must be allowed to shrink and wrap, or a long
+   slot/date string would push the Edit/Delete buttons off the card. */
+.readings-list li > div:first-child, .report-list li > span {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
 .row-actions { display: flex; gap: 8px; flex-shrink: 0; }
 
 .reports {
@@ -208,6 +230,9 @@ input:focus, select:focus, button:focus-visible {
   grid-template-columns: 1fr;
   gap: 0 16px;
 }
+/* Grid items must be allowed to shrink below their content size, or a
+   wide child (e.g. a stat grid) forces the tracks past the viewport. */
+.reports > * { min-width: 0; }
 @media (min-width: 720px) {
   .reports { grid-template-columns: 1fr 1fr; }
   .reports .card:first-child { grid-column: 1 / -1; }
@@ -215,13 +240,20 @@ input:focus, select:focus, button:focus-visible {
 
 .pagination {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
   margin-top: 16px;
 }
+.pagination .btn { white-space: nowrap; }
+@media (max-width: 640px) {
+  /* On a phone the "Page 1 of 9 · 164 readings" label takes its own
+     centred line under the two buttons instead of squeezing between them. */
+  .pagination span { flex: 1 1 100%; text-align: center; order: 3; }
+}
 
-.chart-wrap { width: 100%; }
+.chart-wrap { width: 100%; min-width: 0; }
 .chart-tooltip {
   background: #fff;
   border: 1px solid var(--border);
@@ -243,7 +275,8 @@ input:focus, select:focus, button:focus-visible {
 .reminders-list { list-style: none; margin: 8px 0 0; padding: 0; }
 .reminders-list li { padding: 6px 0; border-top: 1px solid var(--amber-border); }
 
-/* Doctor view: patient buttons in a wrapping row. */
+/* Doctor view: patient buttons in a wrapping row. Long "Name · email"
+   labels wrap inside the button instead of forcing it wider than the card. */
 .patient-list {
   list-style: none;
   margin: 12px 0 0;
@@ -252,6 +285,7 @@ input:focus, select:focus, button:focus-visible {
   flex-wrap: wrap;
   gap: 8px;
 }
+.patient-list .btn { overflow-wrap: break-word; white-space: normal; text-align: left; }
 
 /* Sign-up role picker: patient or doctor. */
 .role-picker {
@@ -271,8 +305,8 @@ input:focus, select:focus, button:focus-visible {
 .role-option input { width: auto; margin-top: 5px; }
 
 /* "My doctor" picker row: select + save button side by side. */
-.doctor-picker-row { display: flex; gap: 8px; align-items: flex-end; }
-.doctor-picker-row label { flex: 1; margin-bottom: 0; }
+.doctor-picker-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.doctor-picker-row label { flex: 1; min-width: 0; margin-bottom: 0; }
 .saved-note {
   color: var(--green);
   font-weight: 600;
@@ -296,12 +330,15 @@ input:focus, select:focus, button:focus-visible {
   color: var(--teal-dark);
 }
 
-/* Confirmation toast, bottom-centre, fades in. */
+/* Confirmation toast, bottom-centre, fades in. Capped to the viewport so
+   a long message wraps instead of running off the screen on a phone. */
 .toast {
   position: fixed;
   left: 50%;
   bottom: 24px;
   transform: translateX(-50%);
+  max-width: calc(100vw - 32px);
+  text-align: center;
   background: var(--teal-dark);
   color: #fff;
   border-radius: 999px;
