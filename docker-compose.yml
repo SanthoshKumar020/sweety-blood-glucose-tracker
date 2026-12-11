@@ -19,16 +19,29 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   api:
     build: ./server
     environment:
       DATABASE_URL: postgres://sweety:sweety_dev@db:5432/sweety
       JWT_SECRET: change-me-to-a-long-random-string
+      REDIS_URL: redis://redis:6379
       PORT: 4000
     ports:
       - "4000:4000"
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     # Apply migrations and seed the demo user, then start the API.
     command: sh -c "npm run migrate && npm run seed && npm start"

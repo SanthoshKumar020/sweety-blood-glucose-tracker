@@ -24,6 +24,17 @@ function toReading(row) {
   };
 }
 
+// Doctors are read-only: they may view patients' readings through the
+// doctor endpoints, but they can never add, edit or delete a reading.
+// This is enforced here in the API, not just hidden in the UI.
+function forbidDoctorWrites(req, res) {
+  if (req.userRole === 'doctor') {
+    res.status(403).json({ error: 'Doctors have read-only access and cannot change readings.' });
+    return true;
+  }
+  return false;
+}
+
 // GET /api/readings?date=YYYY-MM-DD&page=1&limit=20
 // Without a date it returns all of the user's readings, newest first.
 // `total` lets the frontend paginate; limit is capped server-side at 100.
@@ -51,6 +62,7 @@ router.get('/', async (req, res) => {
 
 // POST /api/readings
 router.post('/', async (req, res) => {
+  if (forbidDoctorWrites(req, res)) return;
   const { date, slot, value } = req.body || {};
   const fieldError = validateReadingFields({ date, slot, value });
   if (fieldError) return res.status(400).json({ error: fieldError });
@@ -77,6 +89,8 @@ router.post('/', async (req, res) => {
       'INSERT INTO readings (user_id, date, slot, value) VALUES ($1, $2, $3, $4) RETURNING id, date, slot, value',
       [req.userId, date, slot, value]
     );
+    // A new reading changes every report, so drop the cached ones.
+    await req.cache.invalidateUser(req.userId);
     res.status(201).json({ reading: toReading(rows[0]) });
   } catch (err) {
     // The UNIQUE (user_id, date, slot) constraint is the backstop: if two
@@ -92,6 +106,7 @@ router.post('/', async (req, res) => {
 // PUT /api/readings/:id — a user can only edit their own reading; anything
 // else looks like "not found" so ids cannot be probed.
 router.put('/:id', async (req, res) => {
+  if (forbidDoctorWrites(req, res)) return;
   const { date, slot, value } = req.body || {};
   const fieldError = validateReadingFields({ date, slot, value });
   if (fieldError) return res.status(400).json({ error: fieldError });
@@ -115,6 +130,7 @@ router.put('/:id', async (req, res) => {
       'UPDATE readings SET date = $1, slot = $2, value = $3, updated_at = NOW() WHERE id = $4 AND user_id = $5 RETURNING id, date, slot, value',
       [date, slot, value, req.params.id, req.userId]
     );
+    await req.cache.invalidateUser(req.userId);
     res.json({ reading: toReading(rows[0]) });
   } catch (err) {
     if (err.code === '23505') {
@@ -126,6 +142,7 @@ router.put('/:id', async (req, res) => {
 
 // DELETE /api/readings/:id
 router.delete('/:id', async (req, res) => {
+  if (forbidDoctorWrites(req, res)) return;
   const { rowCount } = await req.db.query(
     'DELETE FROM readings WHERE id = $1 AND user_id = $2',
     [req.params.id, req.userId]
@@ -133,6 +150,7 @@ router.delete('/:id', async (req, res) => {
   if (rowCount === 0) {
     return res.status(404).json({ error: 'Reading not found.' });
   }
+  await req.cache.invalidateUser(req.userId);
   res.status(204).send();
 });
 

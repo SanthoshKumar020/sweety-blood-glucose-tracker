@@ -1,17 +1,22 @@
 const express = require('express');
 const cors = require('cors');
+const { createCacheFromEnv } = require('./cache');
 const authRoutes = require('./routes/auth');
 const readingsRoutes = require('./routes/readings');
 const reportsRoutes = require('./routes/reports');
 
-// createApp(db) builds the Express app against any pg-compatible pool.
+// createApp(db, deps) builds the Express app against any pg-compatible pool.
 // The server passes the real pool; the tests pass an in-memory one.
-function createApp(db) {
+// deps.cache lets tests inject a fake cache; without it the cache is built
+// from REDIS_URL (disabled when REDIS_URL is unset).
+function createApp(db, deps = {}) {
+  const cache = deps.cache || createCacheFromEnv();
   const app = express();
   app.use(cors());
   app.use(express.json());
   app.use((req, res, next) => {
     req.db = db;
+    req.cache = cache;
     next();
   });
 
