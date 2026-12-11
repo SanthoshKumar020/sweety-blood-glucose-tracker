@@ -139,7 +139,14 @@ string round-trip check, so `"120.5"` and `"abc"` both fail).
   (`valueTone`: low < 70, ok 70–180, high > 180) and the short slot labels.
 - `styles.css` — plain CSS, no framework: teal/green design system, gradient
   header with a droplet wordmark, card shadows, rounded corners. Large tap targets
-  (44px buttons), visible focus outlines, works at 360px wide.
+  (44px buttons), visible focus outlines, works at 360px wide. Verified
+  responsive at 360 / 768 / 1280 / 1920px with no horizontal overflow and no
+  clipped text. One layout lesson worth knowing: the report stat boxes used to
+  be four columns everywhere with `white-space: nowrap` values, and that forced
+  the whole reports grid 213px past the viewport at tablet width (grid items
+  take their min-content width by default). The fix was `min-width: 0` on grid
+  items, wrapping allowed on values, and four stat columns only on the
+  full-width daily card — half-width cards use two columns.
 
 ### 6. Database (`server/migrations/`)
 

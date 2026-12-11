@@ -247,5 +247,8 @@ interview questions with short answers.
 In `screenshots/`: login, the polished dashboard with all three reports + chart +
 slot chips, the validation / duplicate-slot error states, the sign-up role picker,
 a daily reminder banner, the "My doctor" picker, the doctor's patient view, and
-the fresh-clone dashboard. A short screen recording (2–3 min) of the app working
+the fresh-clone dashboard. `11-mobile.png`, `12-tablet.png`, `13-desktop.png`
+and `14-wide.png` show the same dashboard at 360px, 768px, 1280px and 1920px —
+verified responsive across that range with no horizontal overflow and no clipped
+text at any width. A short screen recording (2–3 min) of the app working
 is linked in the submission email.
