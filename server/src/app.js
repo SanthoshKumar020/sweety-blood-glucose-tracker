@@ -5,6 +5,7 @@ const authRoutes = require('./routes/auth');
 const readingsRoutes = require('./routes/readings');
 const reportsRoutes = require('./routes/reports');
 const remindersRoutes = require('./routes/reminders');
+const doctorRoutes = require('./routes/doctor');
 
 // createApp(db, deps) builds the Express app against any pg-compatible pool.
 // The server passes the real pool; the tests pass an in-memory one.
@@ -27,6 +28,7 @@ function createApp(db, deps = {}) {
   app.use('/api/readings', readingsRoutes);
   app.use('/api/reports', reportsRoutes);
   app.use('/api/reminders', remindersRoutes);
+  app.use('/api/doctor', doctorRoutes);
 
   // Unknown API route.
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));

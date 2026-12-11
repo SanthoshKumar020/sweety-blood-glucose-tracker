@@ -23,7 +23,7 @@
     "reminders": "node scripts/run-reminders.js",
     "seed": "node scripts/seed.js",
     "start": "node src/index.js",
-    "test": "node --test tests/validation-reports.test.js tests/api.test.js tests/cache.test.js tests/reminders.test.js"
+    "test": "node --test tests/validation-reports.test.js tests/api.test.js tests/cache.test.js tests/reminders.test.js tests/doctor.test.js"
   },
   "type": "commonjs",
   "version": "1.0.0"

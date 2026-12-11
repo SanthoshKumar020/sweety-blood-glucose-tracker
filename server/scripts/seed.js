@@ -41,6 +41,18 @@ async function main() {
   );
   const userId = rows[0].id;
 
+  // Demo doctor: can view patients' readings (read-only) but cannot add,
+  // edit or delete them. Also printed in the README.
+  //   email:    doctor@sweety.app
+  //   password: Demo1234
+  const doctorHash = await bcrypt.hash('Demo1234', 10);
+  await pool.query(
+    `INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, 'doctor')
+     ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name, role = 'doctor'`,
+    ['Dr Demo', 'doctor@sweety.app', doctorHash]
+  );
+  console.log('Seeded demo doctor doctor@sweety.app (password Demo1234).');
+
   const today = todayIst();
   const [y, m] = today.split('-').map(Number);
   // Seed the previous month in full, plus this month up to today, so the
