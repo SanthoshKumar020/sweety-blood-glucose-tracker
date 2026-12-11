@@ -15,9 +15,15 @@ export default function ReadingsChart({ readings }) {
   if (!readings || readings.length === 0) {
     return <p className="muted">Add a reading to see your trend chart.</p>;
   }
+  // Label only the first reading of each day, so the x-axis stays readable.
+  const seenDates = new Set();
   const data = [...readings]
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
-    .map((r) => ({ label: `${r.date.slice(5)} · ${r.slot.split(' ')[0]}`, value: r.value }));
+    .map((r) => {
+      const firstOfDay = !seenDates.has(r.date);
+      seenDates.add(r.date);
+      return { label: firstOfDay ? r.date.slice(5) : '', value: r.value };
+    });
 
   return (
     <div className="chart-wrap">
