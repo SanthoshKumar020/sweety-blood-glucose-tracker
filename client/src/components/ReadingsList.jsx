@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { api } from '../api';
+import { valueTone } from '../readingValue';
 
 // The user's readings, newest first, with edit / delete and pagination.
-export default function ReadingsList({ readings, total, page, setPage, onEdit, onChanged }) {
+export default function ReadingsList({ readings, total, page, setPage, onEdit, onDeleted }) {
   const [deletingId, setDeletingId] = useState(null);
   const [error, setError] = useState('');
 
@@ -14,7 +15,7 @@ export default function ReadingsList({ readings, total, page, setPage, onEdit, o
     setDeletingId(id);
     try {
       await api.deleteReading(id);
-      onChanged();
+      if (onDeleted) onDeleted();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -45,7 +46,7 @@ export default function ReadingsList({ readings, total, page, setPage, onEdit, o
         {readings.map((r) => (
           <li key={r.id}>
             <div>
-              <strong>{r.value} mg/dl</strong>
+              <strong className={valueTone(r.value)}>{r.value} mg/dl</strong>
               <span className="muted">
                 {' '}
                 · {r.slot} · {r.date}

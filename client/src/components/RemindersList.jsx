@@ -1,6 +1,6 @@
-// The user's reminders — the daily "you haven't logged a reading today"
-// notes created by the BullMQ job. Renders nothing when there are none,
-// so most days this section simply isn't there.
+// The user's reminders — the daily "fewer than 4 readings" notes created
+// by the BullMQ job. Renders nothing when there are none, so most days
+// this section simply isn't there.
 export default function RemindersList({ reminders }) {
   if (!reminders || reminders.length === 0) return null;
   return (

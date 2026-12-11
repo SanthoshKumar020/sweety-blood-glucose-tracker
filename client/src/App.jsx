@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, getSavedUser, clearSession, todayIst } from './api';
 import AuthForm from './components/AuthForm';
 import ReadingForm from './components/ReadingForm';
@@ -7,6 +7,8 @@ import ReportCard from './components/ReportCard';
 import ReadingsChart from './components/ReadingsChart';
 import RemindersList from './components/RemindersList';
 import DoctorPicker from './components/DoctorPicker';
+import SlotChips from './components/SlotChips';
+import Toast from './components/Toast';
 import DoctorView from './components/DoctorView';
 
 function formatRange(start, end) {
@@ -27,6 +29,16 @@ export default function App() {
   const [reportsLoading, setReportsLoading] = useState(false);
   const [listError, setListError] = useState('');
   const [reminders, setReminders] = useState([]);
+  const [toast, setToast] = useState('');
+  const toastTimer = useRef(null);
+
+  // Show a confirmation toast for a few seconds after an add / edit /
+  // delete. A new toast replaces the old one.
+  function showToast(message) {
+    setToast(message);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(''), 3000);
+  }
 
   const loadAll = useCallback(async () => {
     if (!user || user.role === 'doctor') return;
@@ -63,7 +75,13 @@ export default function App() {
   }, [loadAll]);
 
   function handleSaved() {
+    showToast(editing ? 'Reading updated.' : 'Reading added.');
     setEditing(null);
+    loadAll();
+  }
+
+  function handleDeleted() {
+    showToast('Reading deleted.');
     loadAll();
   }
 
@@ -81,7 +99,12 @@ export default function App() {
     return (
       <main className="container narrow">
         <header className="brand">
-          <h1>Sweety</h1>
+          <div className="brand-mark">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 2C12 2 5 10 5 15a7 7 0 0 0 14 0C19 10 12 2 12 2Z" fill="#fff" />
+            </svg>
+            <h1>Sweety</h1>
+          </div>
           <p>Simple blood glucose tracking — up to 4 readings a day.</p>
         </header>
         <AuthForm onLoggedIn={setUser} />
@@ -100,11 +123,16 @@ export default function App() {
     return (
       <main className="container">
         <header className="topbar">
-          <div>
-            <h1>Sweety</h1>
-            <p className="muted">Hello, {user.name} · Doctor</p>
+          <div className="brand-mark">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 2C12 2 5 10 5 15a7 7 0 0 0 14 0C19 10 12 2 12 2Z" fill="#fff" />
+            </svg>
+            <div>
+              <h1>Sweety</h1>
+              <p>Hello, {user.name} · Doctor</p>
+            </div>
           </div>
-          <button className="btn" type="button" onClick={handleLogout}>
+          <button className="btn btn-light" type="button" onClick={handleLogout}>
             Log out
           </button>
         </header>
@@ -119,11 +147,16 @@ export default function App() {
   return (
     <main className="container">
       <header className="topbar">
-        <div>
-          <h1>Sweety</h1>
-          <p className="muted">Hello, {user.name} · {user.email}</p>
+        <div className="brand-mark">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 2C12 2 5 10 5 15a7 7 0 0 0 14 0C19 10 12 2 12 2Z" fill="#fff" />
+          </svg>
+          <div>
+            <h1>Sweety</h1>
+            <p>Hello, {user.name} · {user.email}</p>
+          </div>
         </div>
-        <button className="btn" type="button" onClick={handleLogout}>
+        <button className="btn btn-light" type="button" onClick={handleLogout}>
           Log out
         </button>
       </header>
@@ -161,6 +194,12 @@ export default function App() {
         </p>
       </section>
 
+      <SlotChips
+        readings={daily ? daily.readings : []}
+        date={selectedDate}
+        isToday={selectedDate === todayIst()}
+      />
+
       <section className="reports">
         <ReportCard
           title="Daily report"
@@ -194,8 +233,10 @@ export default function App() {
         page={page}
         setPage={setPage}
         onEdit={setEditing}
-        onChanged={loadAll}
+        onDeleted={handleDeleted}
       />
+
+      <Toast message={toast} />
 
       <footer className="footer">
         <p className="muted">

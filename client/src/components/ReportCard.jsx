@@ -1,10 +1,12 @@
+import { valueTone } from '../readingValue';
+
 // A single report card: highest / lowest / average / count, plus the
 // in-range summary and (for the daily report) the list of readings.
-function Stat({ label, value, unit }) {
+function Stat({ label, value, unit, tone }) {
   return (
     <div className="stat">
       <span className="stat-label">{label}</span>
-      <span className="stat-value">
+      <span className={`stat-value${tone ? ` value-${tone}` : ''}`}>
         {value ?? '—'}
         {value != null && unit ? <small> {unit}</small> : null}
       </span>
@@ -37,8 +39,8 @@ export default function ReportCard({ title, rangeLabel, report, loading, showLis
       ) : (
         <>
           <div className="stats">
-            <Stat label="Highest" value={report.highest} unit="mg/dl" />
-            <Stat label="Lowest" value={report.lowest} unit="mg/dl" />
+            <Stat label="Highest" value={report.highest} unit="mg/dl" tone={valueTone(report.highest)} />
+            <Stat label="Lowest" value={report.lowest} unit="mg/dl" tone={valueTone(report.lowest)} />
             <Stat label="Average" value={report.average} unit="mg/dl" />
             <Stat label="Readings" value={report.count} />
           </div>
@@ -56,7 +58,7 @@ export default function ReportCard({ title, rangeLabel, report, loading, showLis
               {report.readings.map((r) => (
                 <li key={r.id}>
                   <span>{r.slot}</span>
-                  <strong>{r.value} mg/dl</strong>
+                  <strong className={valueTone(r.value)}>{r.value} mg/dl</strong>
                 </li>
               ))}
             </ul>

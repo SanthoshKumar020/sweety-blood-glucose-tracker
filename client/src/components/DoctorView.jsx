@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import { valueTone } from '../readingValue';
 
 // The doctor's view: pick a patient, see their readings (read-only) with
 // a small summary. Doctors can never add, edit or delete — the API
@@ -95,16 +96,39 @@ export default function DoctorView() {
           ) : (
             <>
               {summary && (
-                <p>
-                  {summary.count} readings · highest {summary.highest} · lowest{' '}
-                  {summary.lowest} · average {summary.average} mg/dl
-                </p>
+                <div className="stats">
+                  <div className="stat">
+                    <span className="stat-label">Highest</span>
+                    <span className={`stat-value value-${valueTone(summary.highest)}`}>
+                      {summary.highest}
+                      <small> mg/dl</small>
+                    </span>
+                  </div>
+                  <div className="stat">
+                    <span className="stat-label">Lowest</span>
+                    <span className={`stat-value value-${valueTone(summary.lowest)}`}>
+                      {summary.lowest}
+                      <small> mg/dl</small>
+                    </span>
+                  </div>
+                  <div className="stat">
+                    <span className="stat-label">Average</span>
+                    <span className="stat-value">
+                      {summary.average}
+                      <small> mg/dl</small>
+                    </span>
+                  </div>
+                  <div className="stat">
+                    <span className="stat-label">Readings</span>
+                    <span className="stat-value">{summary.count}</span>
+                  </div>
+                </div>
               )}
               <ul className="readings-list">
                 {readings.map((r) => (
                   <li key={r.id}>
                     <div>
-                      <strong>{r.value} mg/dl</strong>
+                      <strong className={valueTone(r.value)}>{r.value} mg/dl</strong>
                       <span className="muted">
                         {' '}
                         · {r.slot} · {r.date}
