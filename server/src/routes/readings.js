@@ -1,5 +1,6 @@
 const express = require('express');
 const { requireAuth } = require('../middleware/auth');
+const { asyncHandler } = require('../asyncHandler');
 const { SLOTS, validateReadingFields } = require('../validation');
 
 const router = express.Router();
@@ -38,7 +39,7 @@ function forbidDoctorWrites(req, res) {
 // GET /api/readings?date=YYYY-MM-DD&page=1&limit=20
 // Without a date it returns all of the user's readings, newest first.
 // `total` lets the frontend paginate; limit is capped server-side at 100.
-router.get('/', async (req, res) => {
+router.get('/', asyncHandler(async (req, res) => {
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
   const offset = (page - 1) * limit;
@@ -58,10 +59,10 @@ router.get('/', async (req, res) => {
     [...params, limit, offset]
   );
   res.json({ readings: rows.map(toReading), total: totalResult.rows[0].total, page, limit });
-});
+}));
 
 // POST /api/readings
-router.post('/', async (req, res) => {
+router.post('/', asyncHandler(async (req, res) => {
   if (forbidDoctorWrites(req, res)) return;
   const { date, slot, value } = req.body || {};
   const fieldError = validateReadingFields({ date, slot, value });
@@ -101,11 +102,11 @@ router.post('/', async (req, res) => {
     }
     throw err;
   }
-});
+}));
 
 // PUT /api/readings/:id — a user can only edit their own reading; anything
 // else looks like "not found" so ids cannot be probed.
-router.put('/:id', async (req, res) => {
+router.put('/:id', asyncHandler(async (req, res) => {
   if (forbidDoctorWrites(req, res)) return;
   const { date, slot, value } = req.body || {};
   const fieldError = validateReadingFields({ date, slot, value });
@@ -138,10 +139,10 @@ router.put('/:id', async (req, res) => {
     }
     throw err;
   }
-});
+}));
 
 // DELETE /api/readings/:id
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', asyncHandler(async (req, res) => {
   if (forbidDoctorWrites(req, res)) return;
   const { rowCount } = await req.db.query(
     'DELETE FROM readings WHERE id = $1 AND user_id = $2',
@@ -152,7 +153,7 @@ router.delete('/:id', async (req, res) => {
   }
   await req.cache.invalidateUser(req.userId);
   res.status(204).send();
-});
+}));
 
 module.exports = router;
 module.exports.sortReadings = sortReadings;

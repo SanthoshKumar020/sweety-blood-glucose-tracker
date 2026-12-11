@@ -1,5 +1,6 @@
 const express = require('express');
 const { requireAuth } = require('../middleware/auth');
+const { asyncHandler } = require('../asyncHandler');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -17,7 +18,7 @@ function requirePatient(req, res, next) {
 router.use(requirePatient);
 
 // GET /api/assignments — the logged-in patient's current doctor, if any.
-router.get('/', async (req, res) => {
+router.get('/', asyncHandler(async (req, res) => {
   const { rows } = await req.db.query(
     `SELECT u.id, u.name, u.email FROM users u
      JOIN assignments a ON a.doctor_id = u.id
@@ -25,20 +26,20 @@ router.get('/', async (req, res) => {
     [req.userId]
   );
   res.json({ doctor: rows[0] || null });
-});
+}));
 
 // GET /api/assignments/doctors — every doctor account, for the picker.
-router.get('/doctors', async (req, res) => {
+router.get('/doctors', asyncHandler(async (req, res) => {
   const { rows } = await req.db.query(
     "SELECT id, name, email FROM users WHERE role = 'doctor' ORDER BY name"
   );
   res.json({ doctors: rows });
-});
+}));
 
 // POST /api/assignments { doctorId } — pick (or replace) the patient's
 // doctor. { doctorId: null } clears the assignment. The doctorId must be
 // an existing doctor account, otherwise 404.
-router.post('/', async (req, res) => {
+router.post('/', asyncHandler(async (req, res) => {
   const { doctorId } = req.body || {};
   if (doctorId === null || doctorId === undefined) {
     await req.db.query('DELETE FROM assignments WHERE patient_id = $1', [req.userId]);
@@ -58,6 +59,6 @@ router.post('/', async (req, res) => {
     [doctorId, req.userId]
   );
   res.json({ doctor: doctor.rows[0] });
-});
+}));
 
 module.exports = router;

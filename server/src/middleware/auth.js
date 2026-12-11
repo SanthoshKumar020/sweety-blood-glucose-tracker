@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const { asyncHandler } = require('../asyncHandler');
 
 // Every protected route runs through this. The user id comes from the
 // signed token — never from a query parameter or request body — so a user
@@ -30,4 +31,4 @@ async function requireAuth(req, res, next) {
   next();
 }
 
-module.exports = { requireAuth };
+module.exports = { requireAuth: asyncHandler(requireAuth) };

@@ -1,5 +1,6 @@
 const express = require('express');
 const { requireAuth } = require('../middleware/auth');
+const { asyncHandler } = require('../asyncHandler');
 const { summarize, inRangeSummary, monthStart, previousMonthRange } = require('../reports');
 const { todayIst } = require('../dates');
 const { toReading, sortReadings } = require('./readings');
@@ -39,22 +40,22 @@ async function serveReport(req, res, type, start, end) {
 }
 
 // Daily: the selected date only. Also lists each reading with its slot.
-router.get('/daily', async (req, res) => {
+router.get('/daily', asyncHandler(async (req, res) => {
   const date = req.query.date || todayIst();
   await serveReport(req, res, 'daily', date, date);
-});
+}));
 
 // Month-to-date: 1st of the month up to the selected date.
-router.get('/month-to-date', async (req, res) => {
+router.get('/month-to-date', asyncHandler(async (req, res) => {
   const date = req.query.date || todayIst();
   await serveReport(req, res, 'month-to-date', monthStart(date), date);
-});
+}));
 
 // Monthly: the whole previous month (not the last 30 days).
-router.get('/monthly', async (req, res) => {
+router.get('/monthly', asyncHandler(async (req, res) => {
   const date = req.query.date || todayIst();
   const { start, end } = previousMonthRange(date);
   await serveReport(req, res, 'monthly', start, end);
-});
+}));
 
 module.exports = router;

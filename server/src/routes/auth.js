@@ -1,6 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const { asyncHandler } = require('../asyncHandler');
 
 const router = express.Router();
 
@@ -14,7 +15,7 @@ function publicUser(user) {
   return { id: user.id, name: user.name, email: user.email, role: user.role || 'patient' };
 }
 
-router.post('/register', async (req, res) => {
+router.post('/register', asyncHandler(async (req, res) => {
   const { name, email, password } = req.body || {};
   // Role is chosen at sign-up; 'patient' is the default. Anything else
   // is rejected — a role can never be smuggled in through another field.
@@ -43,9 +44,9 @@ router.post('/register', async (req, res) => {
     }
     throw err;
   }
-});
+}));
 
-router.post('/login', async (req, res) => {
+router.post('/login', asyncHandler(async (req, res) => {
   const { email, password } = req.body || {};
   if (!email || !password) {
     return res.status(400).json({ error: 'Email and password are required.' });
@@ -61,6 +62,6 @@ router.post('/login', async (req, res) => {
     return res.status(401).json({ error: 'Incorrect email or password.' });
   }
   res.json({ user: publicUser(user), token: signToken(user.id) });
-});
+}));
 
 module.exports = router;
