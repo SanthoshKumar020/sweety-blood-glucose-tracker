@@ -25,6 +25,13 @@ function toReading(row) {
   };
 }
 
+// "an After lunch reading", but "a Morning (fasting) reading" — the
+// assignment's example message uses "an", so match it per slot.
+function duplicateError(slot) {
+  const article = /^[aeiou]/i.test(slot) ? 'an' : 'a';
+  return `You already have ${article} ${slot} reading for this date.`;
+}
+
 // Doctors are read-only: they may view patients' readings through the
 // doctor endpoints, but they can never add, edit or delete a reading.
 // This is enforced here in the API, not just hidden in the UI.
@@ -74,7 +81,7 @@ router.post('/', asyncHandler(async (req, res) => {
     [req.userId, date, slot]
   );
   if (dup.rows.length > 0) {
-    return res.status(400).json({ error: `You already have a ${slot} reading for this date.` });
+    return res.status(400).json({ error: duplicateError(slot) });
   }
   // Maximum 4 readings per day.
   const count = await req.db.query(
@@ -98,7 +105,7 @@ router.post('/', asyncHandler(async (req, res) => {
     // requests for the same slot arrive at the same time, the second one
     // fails here instead of creating a duplicate.
     if (err.code === '23505') {
-      return res.status(400).json({ error: `You already have a ${slot} reading for this date.` });
+      return res.status(400).json({ error: duplicateError(slot) });
     }
     throw err;
   }
@@ -124,7 +131,7 @@ router.put('/:id', asyncHandler(async (req, res) => {
     [req.userId, date, slot, req.params.id]
   );
   if (dup.rows.length > 0) {
-    return res.status(400).json({ error: `You already have a ${slot} reading for this date.` });
+    return res.status(400).json({ error: duplicateError(slot) });
   }
   try {
     const { rows } = await req.db.query(
@@ -135,7 +142,7 @@ router.put('/:id', asyncHandler(async (req, res) => {
     res.json({ reading: toReading(rows[0]) });
   } catch (err) {
     if (err.code === '23505') {
-      return res.status(400).json({ error: `You already have a ${slot} reading for this date.` });
+      return res.status(400).json({ error: duplicateError(slot) });
     }
     throw err;
   }

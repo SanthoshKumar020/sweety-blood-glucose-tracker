@@ -66,7 +66,7 @@ test('readings: duplicate slot on the same day is rejected with the exact messag
   assert.equal(first.status, 201);
   const second = await request(app).post('/api/readings').set('Authorization', `Bearer ${token}`).send(body);
   assert.equal(second.status, 400);
-  assert.equal(second.body.error, 'You already have a After lunch reading for this date.');
+  assert.equal(second.body.error, 'You already have an After lunch reading for this date.');
 });
 
 test('readings: a day holds at most 4 readings (one per slot)', async () => {

@@ -30,7 +30,7 @@ take-home assignment (Job ID KP-BLR-JFSD-2026-004).
   - Monthly — the whole previous month
 - **Bonuses — all seven from the brief:**
   - Recharts trend chart with the 70–180 mg/dl target band shaded.
-  - `GET /readings?page&limit` pagination (total count, limit capped at 100 server-side).
+  - `GET /api/readings?page&limit` pagination (total count, limit capped at 100 server-side).
   - `docker-compose.yml` (Postgres + Redis + API + client, one command).
   - React Testing Library tests (22 tests across the reading form, report card, slot chips, toast, doctor picker and login).
   - **Redis report caching** — each report is cached per (user, report type, date)
@@ -258,5 +258,4 @@ a daily reminder banner, the "My doctor" picker, the doctor's patient view, and
 the fresh-clone dashboard. `11-mobile.png`, `12-tablet.png`, `13-desktop.png`
 and `14-wide.png` show the same dashboard at 360px, 768px, 1280px and 1920px —
 verified responsive across that range with no horizontal overflow and no clipped
-text at any width. A short screen recording (2–3 min) of the app working
-is linked in the submission email.
+text at any width.

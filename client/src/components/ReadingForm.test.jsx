@@ -62,7 +62,7 @@ describe('ReadingForm', () => {
 
   it('shows the server error verbatim when a duplicate reading is rejected', async () => {
     api.addReading.mockRejectedValue(
-      new Error('You already have a After lunch reading for this date.'),
+      new Error('You already have an After lunch reading for this date.'),
     );
     render(<ReadingForm onSaved={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('Time slot'), {
@@ -72,7 +72,7 @@ describe('ReadingForm', () => {
     submit();
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(
-        'You already have a After lunch reading for this date.',
+        'You already have an After lunch reading for this date.',
       ),
     );
   });
