@@ -38,19 +38,31 @@ take-home assignment (Job ID KP-BLR-JFSD-2026-004).
     for one hour and invalidated on every reading write, so a cached report is never
     stale. Optional: without `REDIS_URL` the app works exactly as before.
   - **BullMQ daily reminder job** — every day at 20:00 IST a repeatable job creates
-    one persisted reminder row per patient with no reading logged that day (a
-    `UNIQUE` constraint makes re-runs idempotent). `GET /api/reminders` shows a user
+    one persisted reminder row per patient with fewer than 4 readings logged that
+    day, stating how many they logged (e.g. "You logged 2 of 4 readings today."). A
+    `UNIQUE` constraint makes re-runs idempotent. `GET /api/reminders` shows a user
     their own reminders, and the app shows them in an amber banner.
-  - **Doctor role** — doctors sign up with the doctor role, list patients and read a
-    patient's readings (read-only) at `/api/doctor`. Doctors get 403 if they try to
-    add, edit or delete a reading, and patients get 403 on all doctor endpoints.
+  - **Doctor role** — doctors sign up with the doctor role and read a patient's
+    readings (read-only) at `/api/doctor`. Patients pick one doctor ("My doctor",
+    `POST /api/assignments`); a doctor only ever sees the patients assigned to
+    them, and unassigned patients answer 404. Doctors get 403 if they try to add,
+    edit or delete a reading, and patients get 403 on all doctor endpoints.
+  - **Polished UI** — teal/green design system with a gradient header and wordmark,
+    colour-coded reading values using the same ADA per-slot targets as the
+    in-range % (fasting 80–130, other slots 70–180; amber outside target, red
+    below 70; informational only), a "Today's slots" indicator for the 4 daily
+    slots, toast confirmations on add/edit/delete, and a gradient-filled trend
+    chart. No streaks or gamification — the slot chips only show factual progress
+    on the required 4-a-day structure.
   - Plus the honest rule-based in-range summary (% in ADA target range, counts below
     70 / above 180) labelled informational with an "ask your doctor" disclaimer — it
     is descriptive statistics, never a diagnosis; accessible UI (labelled fields,
     aria-live errors, keyboard-usable, works at 360px wide, loading/empty/error states).
-- **Tests:** 23 backend tests (validation boundaries, duplicate slot, 4-per-day,
+- **Tests:** 25 backend tests (validation boundaries, duplicate slot, 4-per-day,
   future dates, report maths, auth isolation, pagination, cache hit/miss/invalidation,
-  reminder creation + idempotency, doctor access + write block) and 11 frontend tests.
+  reminder creation + idempotency, doctor access + write block, assignment
+  pick/replace/clear) and 22 frontend tests (including the slot chips, the toast,
+  the doctor picker and the value-colour rule).
   Backend tests run against an in-memory database (pg-mem); frontend tests use
   Vitest + jsdom. No database or Redis server is needed to run either suite.
 
@@ -84,7 +96,7 @@ psql -c "GRANT ALL PRIVILEGES ON DATABASE sweety TO sweety;"
 cd server
 cp ../.env.example .env        # then edit DATABASE_URL / JWT_SECRET if needed
 npm install
-npm run migrate                # applies migrations/001_init.sql + 002_bonuses.sql
+npm run migrate                # applies migrations/001_init.sql + 002_bonuses.sql + 003_assignments.sql
 npm run seed                   # creates demo@sweety.app / Demo1234 (and the demo doctor)
 npm start                      # API on http://localhost:4000
 
@@ -101,8 +113,8 @@ check can also be run once by hand: `npm run reminders` in `server/`.
 ### Tests
 
 ```bash
-cd server && npm test          # 23 tests, no database or Redis needed
-cd client && npm test          # 11 tests (Vitest + Testing Library)
+cd server && npm test          # 25 tests, no database or Redis needed
+cd client && npm test          # 22 tests (Vitest + Testing Library)
 ```
 
 ### Demo logins
@@ -110,10 +122,11 @@ cd client && npm test          # 11 tests (Vitest + Testing Library)
 - Patient: `demo@sweety.app` / `Demo1234` — a month of sample readings, so all three
   reports have data on first login.
 - Doctor: `doctor@sweety.app` / `Demo1234` — read-only view of the demo patient's
-  readings.
+  readings. The demo patient is assigned to the demo doctor by the seed script,
+  so the doctor view has a patient to show on first login.
 
 The seed script creates both users. Re-running the seed is safe — it never duplicates
-readings (or the demo accounts).
+readings (or the demo accounts, or the assignment).
 
 ## Project layout
 
@@ -133,13 +146,15 @@ server/
     routes/readings.js  # GET/POST/PUT/DELETE /api/readings (paginated, doctors blocked from writes)
     routes/reports.js   # GET /api/reports/daily | month-to-date | monthly (cached)
     routes/reminders.js # GET /api/reminders (own reminders only)
-    routes/doctor.js    # GET /api/doctor/patients, /patients/:id/readings (doctors only)
+    routes/doctor.js    # GET /api/doctor/patients, /patients/:id/readings (doctors only, assigned patients only)
+    routes/assignments.js # GET/POST /api/assignments, GET /api/assignments/doctors (patients only)
   migrations/001_init.sql   # users + readings tables, unique constraint, index
   migrations/002_bonuses.sql # role column, reminders table
+  migrations/003_assignments.sql # assignments table (doctor_id, patient_id, one doctor per patient)
   scripts/migrate.js    # applies migrations in order, tracks what ran
-  scripts/seed.js       # demo patient + demo doctor + sample readings
+  scripts/seed.js       # demo patient + demo doctor + sample readings + assignment
   scripts/run-reminders.js # run the daily reminder check once, by hand
-  tests/                # node:test suites (validation, reports, API, cache, reminders, doctor)
+  tests/                # node:test suites (validation, reports, API, cache, reminders, doctor, assignments)
 client/
   src/
     api.js              # fetch wrapper + token handling
@@ -148,9 +163,15 @@ client/
     components/ReadingForm.jsx   # add / edit a reading
     components/ReadingsList.jsx  # list with edit, delete, pagination
     components/ReportCard.jsx    # one report: stats + in-range summary
-    components/ReadingsChart.jsx # Recharts trend chart
+    components/ReadingsChart.jsx # Recharts trend chart (gradient area, 70–180 band)
     components/RemindersList.jsx # daily reminder banner (only when there is one)
-    components/DoctorView.jsx    # patient list + one patient's readings, read-only
+    components/DoctorView.jsx    # assigned patients + one patient's readings, read-only
+    components/DoctorPicker.jsx  # "My doctor" picker (patient only)
+    components/SlotChips.jsx     # today's 4 slot chips (factual progress, no streaks)
+    components/Toast.jsx         # confirmation toast after add / edit / delete
+    readingValue.js              # value colour rule (green 70–180, amber >180, red <70)
+  public/
+    favicon.svg                  # teal droplet favicon
 ```
 
 See **WALKTHROUGH.md** for how each feature works, file by file, and likely
@@ -172,14 +193,18 @@ interview questions with short answers.
   no-op when Redis is missing — a cache failure never fails a request.
 - **Reminders are rows, not log lines.** The BullMQ job only decides *when* the
   check runs (20:00 IST daily); the check itself is a plain function that inserts
-  one reminder per patient with no reading that day, and the `UNIQUE (user_id, date,
-  type)` constraint makes re-runs idempotent. The schedule uses BullMQ v6's Job
-  Scheduler API (`upsertJobScheduler`) — the old `repeat` option on `queue.add`
-  runs the job once and does not repeat, which I caught by inspecting the scheduler.
+  one reminder per patient with fewer than 4 readings that day, stating how many
+  they logged, and the `UNIQUE (user_id, date, type)` constraint makes re-runs
+  idempotent. The schedule uses BullMQ v6's Job Scheduler API
+  (`upsertJobScheduler`) — the old `repeat` option on `queue.add` runs the job
+  once and does not repeat, which I caught by inspecting the scheduler.
 - **Doctor access is enforced in the API, not just hidden in the UI.** The auth
   middleware loads the role per request; write routes return 403 for doctors, and
-  doctor routes return 403 for patients. There is no patient-assignment table in
-  this version: any doctor can view any patient (see "What I'd do next").
+  doctor routes return 403 for patients. Assignment is a table, not a claim: a
+  patient picks one doctor (`POST /api/assignments`, one doctor per patient), and
+  the doctor endpoints join through it — a doctor only ever sees their assigned
+  patients, and an unassigned patient answers 404 exactly as if they did not
+  exist. There is no invite or approval flow; picking a doctor is the assignment.
 - **Plain JavaScript, no TypeScript, no ORM.** The app is small; raw SQL with
   parameterised queries is the most readable choice here, and every query is easy
   to explain in a walkthrough.
@@ -199,7 +224,7 @@ interview questions with short answers.
   low). It is shown as informational statistics with a disclaimer, never as
   medical advice.
 - The reminder job runs at 20:00 IST, after the last slot of the day, and only
-  reminds patients with no reading logged that day.
+  reminds patients with fewer than 4 readings logged that day, stating the count.
 - The demo passwords `Demo1234` are only for the seeded demo accounts; real users
   choose their own passwords (minimum 6 characters).
 
@@ -207,8 +232,6 @@ interview questions with short answers.
 
 - **A real reminder channel** (email/push the user opts into) — right now a reminder
   is a row the user sees when they open the app, which is honest but not a nudge.
-- **Doctor–patient assignments** — today any doctor can view any patient. The next
-  step is an assignments table so a doctor only sees their own patients.
 - **httpOnly-cookie auth** instead of a localStorage token, and refresh tokens.
 - **Run `docker compose up` end-to-end** on a machine with working Docker networking
   and Docker Hub access. On the build machine the compose file validates
@@ -221,7 +244,8 @@ interview questions with short answers.
 
 ## Screenshots
 
-In `screenshots/`: login, the dashboard with all three reports + chart, the
-validation / duplicate-slot error states, the sign-up role picker, a daily reminder
-banner, the doctor's patient view, and the fresh-clone dashboard. A short screen
-recording (2–3 min) of the app working is linked in the submission email.
+In `screenshots/`: login, the polished dashboard with all three reports + chart +
+slot chips, the validation / duplicate-slot error states, the sign-up role picker,
+a daily reminder banner, the "My doctor" picker, the doctor's patient view, and
+the fresh-clone dashboard. A short screen recording (2–3 min) of the app working
+is linked in the submission email.

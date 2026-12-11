@@ -103,29 +103,43 @@ string round-trip check, so `"120.5"` and `"abc"` both fail).
 
 - `api.js` — one `request()` helper: base URL from `VITE_API_URL`, token from
   `localStorage`, server error messages thrown as `Error`s. Also `listReminders`,
-  `listPatients`, `patientReadings`.
+  `listPatients`, `patientReadings`, and the assignment calls (`getAssignment`,
+  `listDoctors`, `setAssignment`).
 - `App.jsx` — if no user is saved, shows `AuthForm`. If the user is a doctor, shows
   `DoctorView`. Otherwise loads the readings list, all three reports and the
   reminders in parallel (`Promise.all`) whenever the page, the selected date, or the
-  user changes.
+  user changes. Add/edit/delete show a toast confirmation (`Toast.jsx`, cleared
+  after 3 seconds).
 - `AuthForm.jsx` — sign-up / log-in; sign-up has a role picker (Patient / Doctor).
   Server errors are shown verbatim in an `aria-live` region.
 - `ReadingForm.jsx` — add/edit form; the same form is reused for editing (the
   `key` prop remounts it with the reading's values). Server errors are shown
   verbatim in an `aria-live` region.
 - `ReadingsList.jsx` — newest first, Edit fills the form, Delete removes the
-  row, Previous/Next paginate using the `total` from the API.
-- `ReportCard.jsx` — one report: four stat boxes, the in-range line, the
+  row, Previous/Next paginate using the `total` from the API. Values are
+  colour-coded with the same ADA per-slot targets as the in-range %
+  (fasting 80–130, other slots 70–180; amber outside target, red below 70).
+- `ReportCard.jsx` — one report: four stat boxes (numbers stay neutral, so the
+  colour of a value always agrees with the in-range %), the in-range line, the
   disclaimer, and (daily only) the readings list.
-- `ReadingsChart.jsx` — Recharts line chart of the month's readings with the
-  70–180 band shaded (`ReferenceArea`). The x-axis labels only the first reading
-  of each day so it stays readable.
+- `ReadingsChart.jsx` — Recharts area chart of the month's readings with a teal
+  gradient fill under the line and the 70–180 band shaded (`ReferenceArea`). The
+  x-axis labels only the first reading of each day so it stays readable; the
+  tooltip shows the value plus the date and slot.
 - `RemindersList.jsx` — the amber reminder banner; renders nothing when there are
   no reminders.
-- `DoctorView.jsx` — patient list (buttons), then the selected patient's readings
-  with a small summary and pagination. No write buttons anywhere.
-- `styles.css` — plain CSS, no framework. Large tap targets (44px buttons),
-  visible focus outlines, works at 360px wide.
+- `DoctorPicker.jsx` — "My doctor": the patient picks one doctor from the list of
+  doctor accounts (or clears it). Only the picked doctor can view their readings.
+- `SlotChips.jsx` — "Today's slots": four chips showing which of the day's slots
+  are logged, from the daily report. Factual progress on the required 4-a-day
+  structure — not a streak, not gamification.
+- `DoctorView.jsx` — assigned patients (buttons), then the selected patient's
+  readings with stat boxes and pagination. No write buttons anywhere.
+- `readingValue.js` — the one place that maps a value to a colour tone
+  (`valueTone`: low < 70, ok 70–180, high > 180) and the short slot labels.
+- `styles.css` — plain CSS, no framework: teal/green design system, gradient
+  header with a droplet wordmark, card shadows, rounded corners. Large tap targets
+  (44px buttons), visible focus outlines, works at 360px wide.
 
 ### 6. Database (`server/migrations/`)
 
@@ -136,12 +150,16 @@ string round-trip check, so `"120.5"` and `"abc"` both fail).
 - `002_bonuses.sql`: `role` column on users (`patient` | `doctor`, default
   `patient`); `reminders(id, user_id → users, date, type, message,
   UNIQUE (user_id, date, type))` plus an index on `(user_id, date)`.
+- `003_assignments.sql`: `assignments(id, doctor_id → users, patient_id →
+  users, UNIQUE (doctor_id, patient_id), UNIQUE (patient_id))` — one doctor per
+  patient — plus an index on `doctor_id`.
 - `scripts/migrate.js` applies migration files in order and records them in
   `schema_migrations`, so re-running is safe.
 - `scripts/seed.js` creates `demo@sweety.app` / `Demo1234` (patient, one fixed set
   of readings per day: previous month in full + this month to today) and
-  `doctor@sweety.app` / `Demo1234` (doctor). Re-running it never duplicates
-  anything (`ON CONFLICT DO NOTHING`).
+  `doctor@sweety.app` / `Demo1234` (doctor), and assigns the demo patient to the
+  demo doctor. Re-running it never duplicates anything (`ON CONFLICT DO
+  NOTHING`).
 
 ### 7. Redis report cache (`server/src/cache.js`)
 
@@ -163,9 +181,10 @@ string round-trip check, so `"120.5"` and `"abc"` both fail).
 ### 8. BullMQ daily reminders (`server/src/reminders.js`)
 
 - **The queue only decides *when*; a plain function decides *what*.**
-  `runReminderCheck(db, date)` finds every patient with no reading on that date
-  (a `LEFT JOIN` against that day's readings) and inserts one reminder row each.
-  The `UNIQUE (user_id, date, type)` constraint makes it idempotent — run it
+  `runReminderCheck(db, date)` counts each patient's readings for that date
+  and inserts one reminder row for every patient with fewer than 4, stating
+  how many they logged (e.g. "You logged 2 of 4 readings today."). The
+  `UNIQUE (user_id, date, type)` constraint makes it idempotent — run it
   twice and there is still one reminder. `GET /api/reminders` returns the
   logged-in user's own reminders.
 - **Scheduling uses BullMQ v6's Job Scheduler API** (`queue.upsertJobScheduler`,
@@ -180,32 +199,40 @@ string round-trip check, so `"120.5"` and `"abc"` both fail).
 - **Manual run:** `npm run reminders` in `server/` runs the check once
   (`scripts/run-reminders.js`) — useful for trying it without waiting for 20:00.
 - **Tests:** `tests/reminders.test.js` calls `runReminderCheck` directly against
-  pg-mem: one reminder for the patient with no reading, none for the patient with
-  one, zero created on a second run, and each user only sees their own reminders.
+  pg-mem: reminders for 0, 2 and 3 readings (with the exact messages), none for
+  4 readings, zero created on a second run, and each user only sees their own
+  reminders.
 
-### 9. Doctor role (`server/src/routes/doctor.js`, `server/src/routes/auth.js`)
+### 9. Doctor role and assignment (`server/src/routes/doctor.js`, `server/src/routes/assignments.js`, `server/src/routes/auth.js`)
 
 - Role is chosen at sign-up (radio: Patient / Doctor, default Patient) and stored
   in `users.role`. The login response includes it, and the client shows the doctor
   view for `role === 'doctor'`.
+- A patient picks one doctor in "My doctor" (`DoctorPicker.jsx`):
+  `GET /api/assignments` returns the current doctor, `GET /api/assignments/doctors`
+  lists doctor accounts, `POST /api/assignments { doctorId }` sets (or replaces)
+  it, `{ doctorId: null }` clears it. The endpoints are patients-only (doctors get
+  403), and the doctorId must be an existing doctor account (404 otherwise).
 - `requireDoctor` (in the doctor router) returns 403 unless `req.userRole` is
-  `'doctor'`. `GET /api/doctor/patients` lists patients; `GET
-  /api/doctor/patients/:id/readings` returns that patient's readings, paginated,
-  404 for an unknown id.
+  `'doctor'`. `GET /api/doctor/patients` lists only the patients assigned to that
+  doctor (a join through `assignments`); `GET /api/doctor/patients/:id/readings`
+  returns an assigned patient's readings, paginated — an unassigned (or unknown)
+  patient answers 404 exactly as if they did not exist, so a doctor cannot probe
+  for other patients.
 - Doctors are blocked from writing in `routes/readings.js` (`forbidDoctorWrites`,
   403 on POST/PUT/DELETE). This is server-side — hiding the buttons in the UI
   would not be enough.
-- **Honest limit:** there is no patient-assignment table in this version, so any
-  doctor can view any patient. That is listed in the README under "What I'd do
-  next".
-- **Tests:** `tests/doctor.test.js` — patient gets 403 on doctor endpoints; doctor
-  lists patients and reads a patient's readings; doctor gets 403 on add/edit/delete
-  and the patient's reading is untouched; unknown role rejected at register.
+- **Tests:** `tests/doctor.test.js` — patient gets 403 on doctor endpoints; a
+  doctor sees nobody until picked, then lists the assigned patient and reads
+  their readings while another doctor still sees nothing; doctor gets 403 on
+  add/edit/delete and the patient's reading is untouched; unknown role rejected
+  at register. `tests/assignments.test.js` — pick, replace, clear; 404 for an
+  unknown id or a patient as doctor; doctors get 403 on the assignment endpoints.
 
 ### 10. Frontend tests (`client/src/**/*.test.jsx`)
 
 Vitest + React Testing Library + jsdom, run with `cd client && npm test`
-(11 tests, ~4s). The `api` module is mocked with `vi.mock` (real `SLOTS` and
+(22 tests, ~6s). The `api` module is mocked with `vi.mock` (real `SLOTS` and
 `todayIst` kept via `importOriginal`); only the API methods under test are stubbed.
 
 - `ReadingForm.test.jsx` (5): empty value → "Please enter a glucose value.";
@@ -216,6 +243,15 @@ Vitest + React Testing Library + jsdom, run with `cd client && npm test`
   Highest/Lowest/Average/Readings; in-range line; loading text.
 - `AuthForm.test.jsx` (2): failed login shows "Incorrect email or password.";
   switching to register shows the Name field.
+- `DoctorPicker.test.jsx` (3): doctor list + "no doctor" state; current doctor
+  shown when picked; saving calls `setAssignment` with the picked id and
+  confirms it.
+- `SlotChips.test.jsx` (2): four chips, logged slots carry a check mark; another
+  date is labelled with its date instead of "today".
+- `Toast.test.jsx` (2): message renders in a polite live region; nothing renders
+  without a message.
+- `readingValue.test.js` (4): fasting uses 80–130, other slots 70–180, below 70
+  always low, and the broad 70–180 band when no slot is given.
 - Two things the tests taught: Vitest without `globals` needs explicit
   `afterEach(cleanup)` (in `src/setupTests.js`), and jsdom's native `min`/`max`
   validation blocks button-click submits, so the out-of-range and future-date
@@ -223,7 +259,7 @@ Vitest + React Testing Library + jsdom, run with `cd client && npm test`
 
 ## Tests
 
-- `cd server && npm test` — **23 tests** (~5s, no database or Redis needed):
+- `cd server && npm test` — **25 tests** (~7s, no database or Redis needed):
   - `validation-reports.test.js` — pure-logic tests: empty value, 39/40/600/601,
     decimals, future dates, average to 1 decimal, month boundaries (including the
     Jan → Dec year boundary), empty state, in-range counts.
@@ -233,11 +269,14 @@ Vitest + React Testing Library + jsdom, run with `cd client && npm test`
     ranges, pagination (`total` + pages).
   - `cache.test.js` — report served from cache on the second request; a write
     invalidates it.
-  - `reminders.test.js` — one reminder for the patient with no reading, none on a
-    re-run, each user sees only their own.
-  - `doctor.test.js` — patient 403 on doctor endpoints; doctor reads a patient's
-    readings; doctor 403 on add/edit/delete; unknown role rejected.
-- `cd client && npm test` — **11 tests** (Vitest + Testing Library, see section 10).
+  - `reminders.test.js` — reminders for 0, 2 and 3 readings (exact messages),
+    none for 4 readings, none on a re-run, each user sees only their own.
+  - `doctor.test.js` — patient 403 on doctor endpoints; doctor sees nobody until
+    picked, then reads the assigned patient's readings while another doctor sees
+    nothing; doctor 403 on add/edit/delete; unknown role rejected.
+  - `assignments.test.js` — pick, replace, clear; 404 for unknown id or a patient
+    as doctor; doctors get 403 on the assignment endpoints.
+- `cd client && npm test` — **22 tests** (Vitest + Testing Library, see section 10).
 
 ## Likely interview questions (short answers)
 
@@ -275,19 +314,22 @@ The reminder queue is only started if Redis answers a ping at boot; otherwise it
 is skipped with a log line. Verified live by stopping Redis mid-run.
 
 **How is the reminder job idempotent?**
-The check inserts one row per patient with no reading that day, and the
-`UNIQUE (user_id, date, type)` constraint makes a second run a no-op
-(`ON CONFLICT DO NOTHING`). The job itself is a BullMQ Job Scheduler
-(`upsertJobScheduler`, daily 20:00 IST) — the old `repeat` option on `queue.add`
-looks like it works but only runs once, which I caught by inspecting the
-scheduler list.
+The check inserts one row per patient with fewer than 4 readings that day,
+stating how many they logged, and the `UNIQUE (user_id, date, type)` constraint
+makes a second run a no-op (`ON CONFLICT DO NOTHING`). The job itself is a
+BullMQ Job Scheduler (`upsertJobScheduler`, daily 20:00 IST) — the old `repeat`
+option on `queue.add` looks like it works but only runs once, which I caught by
+inspecting the scheduler list.
 
-**How is the doctor kept read-only?**
-Two layers: the doctor router returns 403 for non-doctors, and the readings
+**How is the doctor kept read-only — and how does assignment work?**
+Three layers: the doctor router returns 403 for non-doctors, the readings
 write routes return 403 for doctors (`req.userRole`, loaded per request in the
-auth middleware). The UI has no write buttons for doctors, but that is cosmetic —
-the API is the enforcement. Tests cover all three write verbs plus the patient
-403.
+auth middleware), and the doctor endpoints join through the `assignments` table,
+so a doctor only sees patients who picked them — anyone else answers 404. A
+patient picks one doctor (`POST /api/assignments`); picking another replaces
+it. The UI has no write buttons for doctors, but that is cosmetic — the API is
+the enforcement. Tests cover all three write verbs, the patient 403, and the
+assignment pick/replace/clear/404 cases.
 
 **What would you change at 100× traffic?**
 Paginate the reports the same way readings are paginated (or aggregate in SQL
@@ -297,36 +339,40 @@ The schema already has the index the reports need. The cache would also start to
 matter — right now it is a correctness exercise more than a performance one.
 
 **What are you least happy with?**
-Four honest ones: (1) the JWT lives in `localStorage`, so an XSS flaw could
-steal it — httpOnly cookies would be better; (2) any doctor can view any patient
-— there is no assignment table yet; (3) a reminder is a row the user sees when
-they open the app, not a real nudge — there is no email/push channel; (4)
-`docker-compose.yml` validates and every service was verified by running it
+Three honest ones: (1) the JWT lives in `localStorage`, so an XSS flaw could
+steal it — httpOnly cookies would be better; (2) a reminder is a row the user
+sees when they open the app, not a real nudge — there is no email/push channel;
+(3) `docker-compose.yml` validates and every service was verified by running it
 manually, but the containerised run itself was not possible on the build machine
 (its Docker daemon cannot create networks, and its Docker Hub pulls time out) —
 see the verification section.
 
 ## Verification done on the build machine
 
-- `npm test` (server) — 23/23 pass (validation, reports, API, auth isolation,
-  pagination, cache, reminders, doctor). `npm test` (client) — 11/11 pass.
+- `npm test` (server) — 25/25 pass (validation, reports, API, auth isolation,
+  pagination, cache, reminders, doctor, assignments). `npm test` (client) —
+  22/22 pass.
 - Real PostgreSQL 16 + Redis 7: migrate + seed (164 readings, demo patient +
-  demo doctor), then curl checks — login, daily report (average 144.5), 39
-  rejected, duplicate slot rejected with the exact message, monthly report 1–30
-  Nov (120 readings, average 137.6).
+  demo doctor, patient assigned to doctor), then curl checks — login, daily
+  report (average 144.5), 39 rejected, duplicate slot rejected with the exact
+  message, monthly report 1–30 Nov (120 readings, average 137.6).
 - Cache, live: report cached in Redis after the first read; a reading write
   removed the key and the next read recomputed; with Redis stopped, reports still
   served and writes still returned 201.
-- Reminders, live: a patient with no reading today got exactly 1 reminder;
-  a second run created 0; the demo user (readings logged) got none. The BullMQ
-  scheduler was inspected: one scheduler (`daily-reminder`, `0 20 * * *`,
+- Reminders, live: patients with 0, 2 and 3 readings got exactly 1 reminder each
+  stating the count; a patient with 4 got none; a second run created 0. The
+  BullMQ scheduler was inspected: one scheduler (`daily-reminder`, `0 20 * * *`,
   `Asia/Kolkata`) with one delayed job for 20:00 IST.
-- Doctor, live: doctor lists the demo patient, reads their 164 readings, and gets
-  403 on POST/PUT/DELETE; a patient gets 403 on the doctor endpoints.
+- Doctor + assignment, live: the demo doctor lists only the assigned demo patient
+  and reads their 164 readings, and gets 403 on POST/PUT/DELETE; a patient gets
+  403 on the doctor endpoints; a second doctor with no assignment sees an empty
+  list and 404 on the patient's readings; the patient picked the doctor through
+  the "My doctor" picker in the UI.
 - Client: `npm run build` passes; the app was driven in a headless browser —
   login as the demo patient and as the demo doctor, all three reports + chart
-  render, validation and duplicate errors show the exact messages, the reminder
-  banner shows for a patient with a reminder, the doctor view lists patients and
-  readings (screenshots in `screenshots/`).
+  render, validation and duplicate errors show the exact messages, the slot chips
+  show the logged slots, adding a reading shows a toast, the reminder banner
+  shows for a patient with a reminder, the doctor view lists only the assigned
+  patient and their readings (screenshots in `screenshots/`).
 - Fresh-clone check: cloned the pushed repo to a new folder and followed the
   README's manual install steps exactly (see commit history for the result).

@@ -99,14 +99,14 @@ export default function DoctorView() {
                 <div className="stats">
                   <div className="stat">
                     <span className="stat-label">Highest</span>
-                    <span className={`stat-value value-${valueTone(summary.highest)}`}>
+                    <span className="stat-value">
                       {summary.highest}
                       <small> mg/dl</small>
                     </span>
                   </div>
                   <div className="stat">
                     <span className="stat-label">Lowest</span>
-                    <span className={`stat-value value-${valueTone(summary.lowest)}`}>
+                    <span className="stat-value">
                       {summary.lowest}
                       <small> mg/dl</small>
                     </span>
@@ -128,7 +128,7 @@ export default function DoctorView() {
                 {readings.map((r) => (
                   <li key={r.id}>
                     <div>
-                      <strong className={valueTone(r.value)}>{r.value} mg/dl</strong>
+                      <strong className={valueTone(r.value, r.slot)}>{r.value} mg/dl</strong>
                       <span className="muted">
                         {' '}
                         · {r.slot} · {r.date}

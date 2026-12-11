@@ -46,7 +46,7 @@ export default function ReadingsList({ readings, total, page, setPage, onEdit, o
         {readings.map((r) => (
           <li key={r.id}>
             <div>
-              <strong className={valueTone(r.value)}>{r.value} mg/dl</strong>
+              <strong className={valueTone(r.value, r.slot)}>{r.value} mg/dl</strong>
               <span className="muted">
                 {' '}
                 · {r.slot} · {r.date}
